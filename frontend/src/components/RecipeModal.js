@@ -30,9 +30,21 @@ const RecipeModal = ({ recipe, onClose }) => {
           </div>
 
           <div className="recipe-details">
-            <div className="recipe-metadata">
-              <span className="recipe-category">{recipe.category}</span>
-              <span className="recipe-area">{recipe.area}</span>
+            <div className="recipe-overview">
+              <div className="recipe-metadata">
+                <span className="recipe-category">{recipe.category}</span>
+                <span className="recipe-area">{recipe.area}</span>
+              </div>
+              {recipe.youtube && (
+                <a
+                  href={recipe.youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="youtube-link"
+                >
+                  <span aria-hidden="true">&#9654;</span> Watch tutorial
+                </a>
+              )}
             </div>
 
             <div className="ingredients-section">
@@ -52,14 +64,6 @@ const RecipeModal = ({ recipe, onClose }) => {
               <p>{recipe.instructions}</p>
             </div>
 
-            {recipe.youtube && (
-              <div className="youtube-section">
-                <h3>Video Tutorial</h3>
-                <a href={recipe.youtube} target="_blank" rel="noopener noreferrer" className="youtube-link">
-                  Watch on YouTube
-                </a>
-              </div>
-            )}
           </div>
         </div>
       </div>
