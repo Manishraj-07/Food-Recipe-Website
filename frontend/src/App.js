@@ -3,12 +3,15 @@ import './App.css';
 import RecipeCard from './components/RecipeCard';
 import RecipeModal from './components/RecipeModal';
 
+const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || 'https://food-recipe-website-g083.onrender.com').replace(/\/$/, '');
+
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [recipes, setRecipes] = useState([]);
   const [selectedRecipe, setSelectedRecipe] = useState(null);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   const searchRecipes = async (e) => {
     e.preventDefault();
@@ -16,13 +19,23 @@ function App() {
     
     setLoading(true);
     setHasSearched(true);
+    setSearchError('');
     
     try {
-      const response = await fetch(`http://localhost:5000/api/search?q=${searchQuery}`);
+      const params = new URLSearchParams({ q: searchQuery.trim() });
+      const response = await fetch(`${API_BASE_URL}/api/search?${params}`);
+      if (!response.ok) {
+        throw new Error(`Recipe service returned ${response.status}`);
+      }
       const data = await response.json();
+      if (!Array.isArray(data)) {
+        throw new Error('Recipe service returned an unexpected response');
+      }
       setRecipes(data);
     } catch (error) {
       console.error('Error searching recipes:', error);
+      setRecipes([]);
+      setSearchError('Could not load recipes right now. Please try again shortly.');
     } finally {
       setLoading(false);
     }
@@ -59,7 +72,12 @@ function App() {
           </div>
           
           {/* No results message directly below search box */}
-          {hasSearched && recipes.length === 0 && !loading && (
+          {searchError && (
+            <div className="no-results-container">
+              <div className="no-results">{searchError}</div>
+            </div>
+          )}
+          {hasSearched && !searchError && recipes.length === 0 && !loading && (
             <div className="no-results-container">
               <div className="no-results">
                 No recipes found. Try another search!

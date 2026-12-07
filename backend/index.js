@@ -2,15 +2,25 @@ const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
 
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', service: 'food-recipe-api' });
+});
+
 app.get('/api/search', async (req, res) => {
   try {
-    const query = req.query.q;
-    const response = await axios.get(`https://www.themealdb.com/api/json/v1/1/search.php?s=${query}`);
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (!query) {
+      return res.status(400).json({ message: 'A search query is required' });
+    }
+
+    const response = await axios.get('https://www.themealdb.com/api/json/v1/1/search.php', {
+      params: { s: query }
+    });
     
     if (response.data.meals) {
       const formattedRecipes = response.data.meals.map(meal => ({
@@ -52,5 +62,5 @@ function getIngredients(meal) {
 }
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Server listening on port ${PORT}`);
 });
