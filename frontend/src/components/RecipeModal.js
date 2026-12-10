@@ -18,6 +18,12 @@ const getYouTubeEmbedUrl = (url) => {
   }
 };
 
+const getYouTubeSearchEmbedUrl = (recipeName) => {
+  if (!recipeName) return null;
+  const query = encodeURIComponent(`${recipeName} recipe`);
+  return `https://www.youtube.com/embed?listType=search&list=${query}`;
+};
+
 const RecipeModal = ({ recipe, onClose }) => {
   useEffect(() => {
     const { body, documentElement } = document;
@@ -33,7 +39,7 @@ const RecipeModal = ({ recipe, onClose }) => {
     };
   }, []);
 
-  const embedUrl = getYouTubeEmbedUrl(recipe.youtube);
+  const embedUrl = getYouTubeEmbedUrl(recipe.youtube) || getYouTubeSearchEmbedUrl(recipe.name);
 
   return (
     <div className="modal-overlay" onClick={onClose}>

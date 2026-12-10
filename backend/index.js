@@ -23,15 +23,37 @@ app.get('/api/search', async (req, res) => {
     });
     
     if (response.data.meals) {
-      const formattedRecipes = response.data.meals.map(meal => ({
-        id: meal.idMeal,
-        name: meal.strMeal,
-        category: meal.strCategory,
-        area: meal.strArea,
-        instructions: formatInstructions(meal.strInstructions),
-        image: meal.strMealThumb,
-        youtube: meal.strYoutube,
-        ingredients: getIngredients(meal)
+      const formattedRecipes = await Promise.all(response.data.meals.map(async meal => {
+        let instructions = formatInstructions(meal.strInstructions);
+
+        if (instructions.length === 0) {
+          try {
+            const detailResponse = await axios.get('https://www.themealdb.com/api/json/v1/1/lookup.php', {
+              params: { i: meal.idMeal }
+            });
+            const detailedMeal = detailResponse.data.meals?.[0];
+            instructions = formatInstructions(detailedMeal?.strInstructions);
+          } catch (detailError) {
+            console.error(`Could not load recipe details for ${meal.strMeal}:`, detailError.message);
+          }
+        }
+
+        const ingredients = getIngredients(meal);
+
+        if (instructions.length === 0) {
+          instructions = createIngredientFallback(meal, ingredients);
+        }
+
+        return {
+          id: meal.idMeal,
+          name: meal.strMeal,
+          category: meal.strCategory,
+          area: meal.strArea,
+          instructions,
+          image: meal.strMealThumb,
+          youtube: normalizeYouTubeUrl(meal.strYoutube),
+          ingredients
+        };
       }));
       res.json(formattedRecipes);
     } else {
@@ -44,24 +66,65 @@ app.get('/api/search', async (req, res) => {
 });
 
 function formatInstructions(instructions) {
-  if (!instructions) {
+  if (typeof instructions !== 'string' || !instructions.trim()) {
     return [];
   }
 
   const normalized = instructions.replace(/\r\n/g, '\n').trim();
-  const lineSteps = normalized
-    .split(/\n+/)
-    .map((step) => step.replace(/^\d+[.)]\s*/, '').trim())
-    .filter(Boolean);
+  const stepHeader = /^\s*(?:step\s*)?\d+(?:[.)]|\s*[:.-])\s*/i;
+  const bareStepHeader = /^\s*(?:step\s*)?\d+\s*$/i;
+  const lines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const numberedSteps = [];
+  let currentStep = '';
 
-  if (lineSteps.length > 1) {
-    return lineSteps;
+  for (const line of lines) {
+    if (stepHeader.test(line)) {
+      if (currentStep) numberedSteps.push(currentStep.trim());
+      currentStep = line.replace(stepHeader, '').trim();
+    } else if (bareStepHeader.test(line)) {
+      if (currentStep) numberedSteps.push(currentStep.trim());
+      currentStep = '';
+    } else if (currentStep) {
+      currentStep += ` ${line}`;
+    } else {
+      currentStep = currentStep ? `${currentStep} ${line}` : line;
+    }
+  }
+
+  if (currentStep) numberedSteps.push(currentStep.trim());
+
+  if (numberedSteps.length > 1) {
+    return numberedSteps.filter((step) => step && !bareStepHeader.test(step));
   }
 
   return normalized
     .split(/(?<=[.!?])\s+(?=[A-Z])/)
-    .map((step) => step.replace(/^\d+[.)]\s*/, '').trim())
+    .map((step) => step.replace(/^\d+[.)]\s*/, '').replace(/^step\s*\d+\s*/i, '').trim())
+    .filter((step) => step && !bareStepHeader.test(step));
+}
+
+function createIngredientFallback(meal, ingredients) {
+  const ingredientNames = ingredients
+    .slice(0, 6)
+    .map((item) => item.ingredient)
     .filter(Boolean);
+
+  const preparation = ingredientNames.length > 0
+    ? `Prepare and measure ${ingredientNames.join(', ')}.`
+    : 'Prepare the listed ingredients and measure them before cooking.';
+
+  return [
+    preparation,
+    `Combine the ingredients as needed for ${meal.strMeal}, following the seasoning and quantities listed above.`,
+    'Cook using a suitable pan or oven until the dish is fully cooked and the ingredients are tender.',
+    'Taste, adjust the seasoning, let it rest briefly, and serve.'
+  ];
+}
+
+function normalizeYouTubeUrl(url) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : null;
 }
 
 function getIngredients(meal) {
