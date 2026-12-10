@@ -28,7 +28,7 @@ app.get('/api/search', async (req, res) => {
         name: meal.strMeal,
         category: meal.strCategory,
         area: meal.strArea,
-        instructions: meal.strInstructions,
+        instructions: formatInstructions(meal.strInstructions),
         image: meal.strMealThumb,
         youtube: meal.strYoutube,
         ingredients: getIngredients(meal)
@@ -42,6 +42,27 @@ app.get('/api/search', async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch recipes' });
   }
 });
+
+function formatInstructions(instructions) {
+  if (!instructions) {
+    return [];
+  }
+
+  const normalized = instructions.replace(/\r\n/g, '\n').trim();
+  const lineSteps = normalized
+    .split(/\n+/)
+    .map((step) => step.replace(/^\d+[.)]\s*/, '').trim())
+    .filter(Boolean);
+
+  if (lineSteps.length > 1) {
+    return lineSteps;
+  }
+
+  return normalized
+    .split(/(?<=[.!?])\s+(?=[A-Z])/)
+    .map((step) => step.replace(/^\d+[.)]\s*/, '').trim())
+    .filter(Boolean);
+}
 
 function getIngredients(meal) {
   const ingredients = [];

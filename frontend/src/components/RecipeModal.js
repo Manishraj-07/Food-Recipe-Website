@@ -61,7 +61,15 @@ const RecipeModal = ({ recipe, onClose }) => {
 
             <div className="instructions-section">
               <h3>Instructions</h3>
-              <p>{recipe.instructions}</p>
+              {Array.isArray(recipe.instructions) && recipe.instructions.length > 0 ? (
+                <ol className="instructions-list">
+                  {recipe.instructions.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              ) : (
+                <p>{typeof recipe.instructions === 'string' ? recipe.instructions : 'Instructions are not available.'}</p>
+              )}
             </div>
 
           </div>
