@@ -1,6 +1,23 @@
 import React, { useEffect } from 'react';
 import './RecipeModal.css';
 
+const getYouTubeEmbedUrl = (url) => {
+  if (!url) return null;
+
+  try {
+    const parsedUrl = new URL(url);
+
+    if (parsedUrl.hostname.includes('youtu.be')) {
+      return `https://www.youtube.com/embed/${parsedUrl.pathname.slice(1)}`;
+    }
+
+    const videoId = parsedUrl.searchParams.get('v');
+    return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+  } catch (error) {
+    return null;
+  }
+};
+
 const RecipeModal = ({ recipe, onClose }) => {
   useEffect(() => {
     const { body, documentElement } = document;
@@ -16,6 +33,8 @@ const RecipeModal = ({ recipe, onClose }) => {
     };
   }, []);
 
+  const embedUrl = getYouTubeEmbedUrl(recipe.youtube);
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
@@ -25,9 +44,21 @@ const RecipeModal = ({ recipe, onClose }) => {
         </div>
 
         <div className="modal-body">
-          <div className="recipe-image-container">
-            <img src={recipe.image} alt={recipe.name} />
-          </div>
+          {embedUrl ? (
+            <div className="recipe-video-container">
+              <iframe
+                src={embedUrl}
+                title={`${recipe.name} video tutorial`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+          ) : (
+            <div className="recipe-image-container">
+              <img src={recipe.image} alt={recipe.name} />
+            </div>
+          )}
 
           <div className="recipe-details">
             <div className="recipe-overview">
@@ -35,16 +66,6 @@ const RecipeModal = ({ recipe, onClose }) => {
                 <span className="recipe-category">{recipe.category}</span>
                 <span className="recipe-area">{recipe.area}</span>
               </div>
-              {recipe.youtube && (
-                <a
-                  href={recipe.youtube}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="youtube-link"
-                >
-                  <span aria-hidden="true">&#9654;</span> Watch tutorial
-                </a>
-              )}
             </div>
 
             <div className="ingredients-section">
